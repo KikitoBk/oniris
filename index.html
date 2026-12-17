@@ -116,6 +116,10 @@ button:focus-visible{outline:1px solid var(--trait);outline-offset:3px}
 #scanner.trouve .faisceau{display:none}
 #sc-titre{position:absolute;z-index:3;left:58px;top:30px;font-size:13px;letter-spacing:.24em;text-transform:uppercase}
 #sc-etat{position:absolute;z-index:3;left:50%;bottom:86px;transform:translateX(-50%);padding:8px 16px;border-radius:8px;background:rgba(2,8,14,.8);box-shadow:inset 0 0 0 1px rgba(143,216,255,.3);font-size:13px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis}
+#sc-bloque{position:absolute;z-index:3;left:50%;top:44%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 60px));padding:20px 24px;border-radius:14px;background:rgba(2,8,14,.88);box-shadow:inset 0 0 0 1px rgba(255,123,138,.35);font:14px/1.6 "JetBrains Mono",monospace;color:#cfe6f5;text-align:left}
+#sc-bloque b{color:#fff}
+#sc-bloque ol{margin:10px 0 0;padding-left:20px}
+#scanner.bloque .viseur,#scanner.bloque video{display:none}
 #sc-etat.erreur{color:var(--faux);text-shadow:0 0 6px rgba(255,123,138,.6)}
 .sc-boutons{position:absolute;z-index:3;left:0;right:0;bottom:22px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 #sc-reglage{position:absolute;z-index:3;right:28px;top:70px;width:180px;display:grid;gap:4px}
@@ -152,6 +156,7 @@ button:focus-visible{outline:1px solid var(--trait);outline-offset:3px}
     <div id="sc-titre" class="vfd">Lecteur de clé</div>
     <div id="sc-reglage" class="hidden"><span class="grave">sensibilité</span><input type="range" id="sc-seuil" min="20" max="220" value="110"></div>
     <div id="sc-trace" class="hidden"></div>
+    <div id="sc-bloque" class="hidden">Chrome n'autorise pas la caméra pour ce site.<ol><li>Touchez l'icône à gauche de l'adresse</li><li><b>Autorisations</b> › <b>Caméra</b> › <b>Autoriser</b></li><li>Rechargez la page</li></ol></div>
     <div id="sc-etat" class="vfd">Présentez la clé devant la caméra</div>
     <div class="sc-boutons"><button class="btn" id="sc-cam">Changer de caméra</button><button class="btn" id="sc-alt">Code manuel</button><button class="btn" id="sc-fermer">Fermer</button></div>
   </section>
@@ -873,7 +878,16 @@ async function ouvrirScanner(type) {
   $('sc-alt').textContent = 'Code manuel'; $('sc-alt').classList.toggle('hidden', type !== 'cle');
   ['sc-trace', 'sc-fige', 'sc-filtre', 'sc-reglage'].forEach(i => $(i).classList.add('hidden')); vid.classList.remove('hidden');
   etatSc('Activation de la caméra…');
-  try { await allumerCamera(); } catch (e) { el.classList.add('hidden'); couperCamera(); return repli(type); }
+  el.classList.remove('bloque'); $('sc-bloque').classList.add('hidden'); $('sc-cam').textContent = 'Changer de caméra';
+  try { await allumerCamera(); } catch (e) {
+    couperCamera();
+    // dans Claude (cadre intégré) la caméra est toujours refusée : on garde la photo. Sur le site, on explique comment la débloquer.
+    if (window.top !== window || !['NotAllowedError', 'SecurityError'].includes(e?.name)) { el.classList.add('hidden'); return repli(type); }
+    sc = { type, bloque: true }; el.classList.add('bloque'); $('sc-bloque').classList.remove('hidden');
+    etatSc('Caméra bloquée', true); $('sc-cam').textContent = 'Réessayer';
+    $('sc-alt').textContent = type === 'cle' ? 'Code manuel' : 'Photo'; $('sc-alt').classList.remove('hidden');
+    return;
+  }
   sc = { type, occupe: false, gel: false, t: 0, n: 0, auto: 110, manuel: null };
   if (type === 'cle') { etatSc('Présentez la clé devant la caméra'); if (!bd) script('lib/jsQR.js').catch(() => {}); }
   else if (S.r5 === 'mires') {
@@ -939,8 +953,8 @@ function filtreJaune() {
   ox.putImageData(od, 0, 0);
 }
 $('sc-fermer').onclick = () => { blip(520, .05); fermerScanner(); };
-$('sc-cam').onclick = async () => { face = face === 'user' ? 'environment' : 'user'; try { await allumerCamera(); } catch (e) { etatSc('Caméra indisponible', true); } };
-$('sc-alt').onclick = () => { if (sc?.type === 'cle') { fermerScanner(); codeCle(); } else reprendre(); };
+$('sc-cam').onclick = async () => { if (sc?.bloque) return ouvrirScanner(sc.type); face = face === 'user' ? 'environment' : 'user'; try { await allumerCamera(); } catch (e) { etatSc('Caméra indisponible', true); } };
+$('sc-alt').onclick = () => { if (sc?.bloque && sc.type !== 'cle') { fermerScanner(); return module46Photo(); } if (sc?.type === 'cle') { fermerScanner(); codeCle(); } else reprendre(); };
 $('sc-seuil').oninput = e => { if (sc) sc.manuel = +e.target.value; };
 addEventListener('keydown', e => { if (e.key === 'Escape' && sc) fermerScanner(); });
 
