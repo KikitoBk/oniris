@@ -472,7 +472,7 @@ function salon() {
   g.add(objet('enregistreur', 15, 1.55, 2.0, -1.06));
   return g;
 }
-const MEUBLE_TIROIRS = { h: 1.3, tiroir: 3 };   // une colonne de 6 tiroirs ; la cachette est dans le 3e en partant du haut
+const MEUBLE_TIROIRS = { h: 1.1, n: 4, tiroir: 2 };   // une colonne de 4 tiroirs ; la cachette est dans le 2e en partant du haut
 // maison d'après le plan (échelle du croquis : 125 px ≈ 1 m, le salon de la séquence I est en haut à droite)
 function chaise(x, z, ry) { const g = new THREE.Group(); g.add(boite(0.4, 0.45, 0.4, 0, 0, 0, 0, true)); g.add(boite(0.04, 0.45, 0.4, -0.18, 0.45, 0, 0, true)); g.position.set(x, 0, z); g.rotation.y = ry; return g; }
 function maison() {
@@ -516,9 +516,9 @@ function maison() {
   g.add(R(862, 472, 922, 542, 0.5));                                                                   // coffret 50 cm
   g.add(R(848, 545, 963, 745, 0.42)); g.add(R(848, 545, 872, 745, 0.85)); g.add(R(848, 545, 963, 560, 0.6)); g.add(R(848, 730, 963, 745, 0.6)); // canapé, laisse passer par la porte
   g.add(R(978, 605, 1090, 715, 0.4));                                                                  // table basse
-  g.add(R(845, 825, 930, 925, HT));                                                                    // meuble à 6 tiroirs (la cachette)
-  for (let k = 1; k < 6; k++) g.add(lignes([[X(845), HT * k / 6, Z(825) - 0.005], [X(930), HT * k / 6, Z(825) - 0.005]]));
-  for (let k = 0; k < 6; k++) { const y = HT * (k + 0.5) / 6; g.add(lignes([[X(880), y, Z(825) - 0.01], [X(895), y, Z(825) - 0.01]], matTrait)); }
+  g.add(R(845, 825, 930, 925, HT));                                                                    // meuble à 4 tiroirs (la cachette)
+  for (let k = 1; k < MEUBLE_TIROIRS.n; k++) g.add(lignes([[X(845), HT * k / MEUBLE_TIROIRS.n, Z(825) - 0.005], [X(930), HT * k / MEUBLE_TIROIRS.n, Z(825) - 0.005]]));
+  for (let k = 0; k < MEUBLE_TIROIRS.n; k++) { const y = HT * (k + 0.5) / MEUBLE_TIROIRS.n; g.add(lignes([[X(880), y, Z(825) - 0.01], [X(895), y, Z(825) - 0.01]], matTrait)); }
   g.add(R(938, 805, 1140, 920, 0.42)); g.add(R(938, 895, 1140, 920, 0.85)); g.add(R(938, 805, 955, 920, 0.6)); g.add(R(1123, 805, 1140, 920, 0.6)); // canapé
   g.add(R(1155, 815, 1265, 905, 0.38)); g.add(R(1155, 880, 1265, 905, 0.85));                         // fauteuil allongé, dossier contre le mur
   // chambre
@@ -620,7 +620,7 @@ function poitiers() {
 const LIEUX = {
   1: { bati: salon, cam: [0.6, 3.4, 5.4], cible: [0, 0.6, -0.1], final: [-0.155, 0.70, -0.13], dmin: 0.9, dmax: 2.3, ang: 0.15, haut: 1.5,
        bornes: [-2.3, 2.3, -1.15, 1.15], obstacles: [[-2.45, -1.7, -1.05, 0.45], [1.05, 2.3, -1.4, -0.75], [1.4, 2.15, 0.6, 1.35]], recul: [3.6, 2.2], camFin: [0.9, 3.1, 4.9] },
-  2: { bati: maison, cam: [1.5, 11.5, 12.5], cible: [0, 0.3, 0.6], final: [1.04, MEUBLE_TIROIRS.h * (1 - (MEUBLE_TIROIRS.tiroir - 0.5) / 6), 1.12], dmin: 2.2, dmax: 5.2, ang: -2.2, haut: 4.0,
+  2: { bati: maison, cam: [1.5, 11.5, 12.5], cible: [0, 0.3, 0.6], final: [1.04, MEUBLE_TIROIRS.h * (1 - (MEUBLE_TIROIRS.tiroir - 0.5) / MEUBLE_TIROIRS.n), 1.12], dmin: 2.2, dmax: 5.2, ang: -2.2, haut: 4.0,
        bornes: [-3.9, 3.9, -4.6, 4.6], recul: [7.5, 7], camFin: [2.6, 5.0, -1.6] },
   3: { bati: poitiers, cam: [2.5, 16, 21], cible: [0.4, 0, 0.6], final: [0, 0, 0], dmin: 3.5, dmax: 11, ang: 3.6, haut: 3.2, bornes: [-13, 13, -14.5, 14.5], recul: [6, 5], camFinRel: [3.0, 4.2, 5.0] },
 };
