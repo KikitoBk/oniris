@@ -279,6 +279,14 @@ input[type=range]{width:100%;accent-color:var(--trait);height:44px}
 #ciel{position:relative;height:220px;border-radius:14px;overflow:hidden;border:1px solid var(--bord);background:linear-gradient(#070d22,#0c1534 70%,#121c3c)}
 #ciel .horizon{position:absolute;left:0;right:0;bottom:0;height:46px;background:#050915;clip-path:polygon(0 60%,8% 40%,15% 55%,24% 30%,33% 50%,41% 42%,50% 58%,58% 35%,66% 48%,75% 28%,84% 46%,92% 38%,100% 52%,100% 100%,0 100%)}
 #ciel .lueur{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#dfe9ff,#8fa9e8 40%,transparent 75%);opacity:0}
+#o-temps{position:relative;height:52px;margin-top:10px;border-radius:10px;background:linear-gradient(#0a1226,#060b19);box-shadow:inset 0 0 0 1px var(--bord),inset 0 -8px 14px rgba(0,0,0,.4)}
+#o-temps .piste{position:absolute;left:16px;right:16px;top:0;bottom:0}
+#o-temps .tk{position:absolute;bottom:0;width:1px;height:7px;background:rgba(143,216,255,.3)}
+#o-temps .tk.l{height:14px;background:rgba(143,216,255,.65)}
+#o-temps .nb{position:absolute;bottom:16px;transform:translateX(-50%);font-size:10px;letter-spacing:.08em;color:var(--pale)}
+#o-temps .fl{position:absolute;top:5px;width:3px;height:16px;margin-left:-1.5px;border-radius:2px;background:#eef4ff;box-shadow:0 0 8px #8fd8ff,0 0 2px #fff}
+#o-temps .cur{position:absolute;top:3px;bottom:0;width:2px;margin-left:-1px;background:var(--lune);box-shadow:0 0 8px rgba(243,220,154,.85)}
+#ciel .chrono{position:absolute;right:14px;top:9px;font-size:18px;letter-spacing:.12em}
 #ciel .info{position:absolute;left:14px;top:12px;font-size:12px;letter-spacing:.2em;color:var(--pale);text-transform:uppercase}
 </style>
 <div id="fenetre" class="hidden" role="dialog" aria-modal="true">
@@ -889,6 +897,7 @@ async function lireQR(img) {
 // (dans Claude la caméra est bloquée : on retombe alors sur la photo)
 const vid = $('sc-video'), cvs = document.createElement('canvas'), cx2 = cvs.getContext('2d', { willReadFrequently: true });
 let flux = null, face = 'user', sc = null, bd = null;
+const FACES = { cle: 'user', page: 'environment' };   // la caméra arrière fait la mise au point de près : utile pour les petites mires
 try { if ('BarcodeDetector' in window) bd = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { bd = null; }
 const etatSc = (t, err) => { $('sc-etat').textContent = t; $('sc-etat').classList.toggle('erreur', !!err); };
 const avecDelai = (pr, ms) => Promise.race([pr, new Promise((_, ko) => setTimeout(() => ko(new Error('délai')), ms))]);
@@ -914,7 +923,7 @@ async function ouvrirScanner(type) {
   $('sc-titre').textContent = type === 'cle' ? 'Lecteur de clé' : 'Module 46 · révélateur';
   $('sc-alt').textContent = 'Code manuel'; $('sc-alt').classList.toggle('hidden', type !== 'cle');
   ['sc-trace', 'sc-fige', 'sc-filtre', 'sc-reglage'].forEach(i => $(i).classList.add('hidden')); vid.classList.remove('hidden');
-  etatSc('Activation de la caméra…');
+  etatSc('Activation de la caméra…'); face = FACES[type] || 'user';
   el.classList.remove('bloque'); $('sc-bloque').classList.add('hidden'); $('sc-cam').textContent = 'Changer de caméra';
   try { await allumerCamera(); } catch (e) {
     couperCamera();
@@ -928,7 +937,7 @@ async function ouvrirScanner(type) {
   sc = { type, occupe: false, gel: false, t: 0, n: 0, auto: 110, manuel: null };
   if (type === 'cle') { etatSc('Présentez la clé devant la caméra'); if (!bd) script('lib/jsQR.js').catch(() => {}); }
   else if (S.r5 === 'mires') {
-    etatSc('Approchez le ticket CAL de la caméra');
+    etatSc('Approchez le ticket CAL de la caméra'); $('sc-alt').textContent = 'N° CAL'; $('sc-alt').classList.remove('hidden');
     try { await script('lib/cv.js'); await script('lib/aruco.js'); await script('lib/aruco_4x4_1000.js'); if (sc) sc.det = detecteurMires(); }
     catch (e) { etatSc('Module de mires indisponible', true); }
   } else { etatSc('Passez la page devant la caméra'); vid.classList.add('hidden'); $('sc-filtre').classList.remove('hidden'); $('sc-reglage').classList.remove('hidden'); $('sc-seuil').value = 110; }
@@ -991,18 +1000,31 @@ function scanMires() {
   const now = performance.now(), ids = [...new Set(detecterMires(sc.det, d, ps.k).map(m => m.id))], actif = ids.find(i => D.mires.actives[i] != null);
   if (ids.length && actif == null) sc.vide = now;
   if (actif != null && !(sc.vu?.id === actif && now - sc.vu.t < 3000)) { sc.vu = { id: actif, t: now }; etatSc('Mire repérée · ne bougez plus'); return; }
-  if (actif != null) {
+  if (actif != null) montrerTrace(actif);
+  else if (!sc.vu || now - sc.vu.t > 3000) etatSc(now - (sc.vide || -1e9) < 1500 ? 'Aucune trace sur cette page' : 'Approchez le ticket CAL de la caméra');
+}
+function montrerTrace(actif) {
+  {
     sc.gel = true; sc.vu = null; $('scanner').classList.add('trouve'); imageCamera(1100);
     const f = $('sc-fige'); f.width = cvs.width; f.height = cvs.height; const fx = f.getContext('2d');
     fx.filter = 'grayscale(1) brightness(.35) contrast(1.2)'; fx.drawImage(cvs, 0, 0); fx.filter = 'none';
     f.style.transform = face === 'user' ? 'scaleX(-1)' : ''; f.classList.remove('hidden'); vid.classList.add('hidden');
     const t = $('sc-trace'); t.textContent = D.mires.actives[actif]; setTimeout(() => { if (sc?.gel) t.classList.remove('hidden'); accord([523, 784, 1046], 0.05); }, 900);
     etatSc('Trace nocturne détectée'); $('sc-alt').textContent = 'Page suivante'; $('sc-alt').classList.remove('hidden');
-  } else if (!sc.vu || now - sc.vu.t > 3000) etatSc(now - (sc.vide || -1e9) < 1500 ? 'Aucune trace sur cette page' : 'Approchez le ticket CAL de la caméra');
+  }
+}
+function saisirCal() {
+  const type = sc?.type; if (!type) return; sc.occupe = true;
+  pave({ titre: 'Révélateur · ticket CAL', longueur: 2, note: 'Numéro écrit sur le ticket (CAL …)', ok: (v, info) => {
+    const id = +v;
+    if (D.mires.actives[id] != null) { fermer(); if (sc) { sc.occupe = false; montrerTrace(id); } return; }
+    info(D.mires.vides.includes(id) ? 'Aucune trace sur cette page' : 'Aucun ticket à ce numéro', true); blip(180, .2, .07, 'sawtooth'); return false;
+  } });
+  surFermer = () => { if (sc) sc.occupe = false; };
 }
 function reprendre() {
   if (!sc) return; sc.gel = false; $('scanner').classList.remove('trouve');
-  ['sc-fige', 'sc-trace', 'sc-alt'].forEach(i => $(i).classList.add('hidden')); vid.classList.remove('hidden'); etatSc('Approchez le ticket CAL de la caméra');
+  ['sc-fige', 'sc-trace'].forEach(i => $(i).classList.add('hidden')); vid.classList.remove('hidden'); etatSc('Approchez le ticket CAL de la caméra'); $('sc-alt').textContent = 'N° CAL';
 }
 function filtreJaune() {
   const d = imageCamera(640); if (!d) return; const p = d.data, n = d.width * d.height, out = $('sc-filtre');
@@ -1018,8 +1040,8 @@ function filtreJaune() {
   ox.putImageData(od, 0, 0);
 }
 $('sc-fermer').onclick = () => { blip(520, .05); fermerScanner(); };
-$('sc-cam').onclick = async () => { if (sc?.bloque) return ouvrirScanner(sc.type); face = face === 'user' ? 'environment' : 'user'; try { await allumerCamera(); } catch (e) { etatSc('Caméra indisponible', true); } };
-$('sc-alt').onclick = () => { if (sc?.bloque && sc.type !== 'cle') { fermerScanner(); return module46Photo(); } if (sc?.type === 'cle') { fermerScanner(); codeCle(); } else reprendre(); };
+$('sc-cam').onclick = async () => { if (sc?.bloque) return ouvrirScanner(sc.type); face = face === 'user' ? 'environment' : 'user'; if (sc?.type) FACES[sc.type] = face; try { await allumerCamera(); } catch (e) { etatSc('Caméra indisponible', true); } };
+$('sc-alt').onclick = () => { if (sc?.bloque && sc.type !== 'cle') { fermerScanner(); return module46Photo(); } if (sc?.type === 'cle') { fermerScanner(); codeCle(); } else if (sc?.gel) reprendre(); else if (sc && S.r5 === 'mires') saisirCal(); };
 $('sc-seuil').oninput = e => { if (sc) sc.manuel = +e.target.value; };
 addEventListener('keydown', e => { if (e.key === 'Escape' && sc) fermerScanner(); });
 
@@ -1215,7 +1237,7 @@ function flash(type) {
   const seq = type === 'chaleur' ? [[0, .18], [120, .05], [260, .22], [520, 0]] : [[0, .95], [60, .25], [120, .85], [230, .1], [320, 0]];
   seq.forEach(([t, o]) => setTimeout(() => { e.style.opacity = o * (type === 'chaleur' ? 1 : .85); if (l) l.style.opacity = Math.min(1, o * 1.3); }, t));
 }
-function arreterOrage() { if (!orage) return; orage.timers.forEach(clearTimeout); try { orage.pluie.stop(); } catch (e) {} orage = null; $('eclair').style.opacity = 0; }
+function arreterOrage() { if (!orage) return; cancelAnimationFrame(orage.raf); orage.timers.forEach(clearTimeout); try { orage.pluie.stop(); } catch (e) {} orage = null; $('eclair').style.opacity = 0; }
 function module60(choix) {
   arreterOrage();
   if (!choix) {
@@ -1225,19 +1247,26 @@ function module60(choix) {
     return;
   }
   const C = D.orage[choix];
-  ouvrir(`Module 60 · capteur ${choix}`, `<div id="ciel"><div class="lueur"></div><div class="horizon"></div><div class="info">capteur ${choix} · enregistrement en boucle</div></div>
+  ouvrir(`Module 60 · capteur ${choix}`, `<div id="ciel"><div class="lueur"></div><div class="horizon"></div><div class="info">capteur ${choix} · enregistrement en boucle</div><div class="chrono vfd" id="o-sec">00,0 s</div></div>
+    <div id="o-temps"><div class="piste">${Array.from({ length: C.boucle + 1 }, (_, k) => `<i class="tk${k % 5 ? '' : ' l'}" style="left:${(k / C.boucle * 100).toFixed(3)}%"></i>${k % 5 ? '' : `<span class="nb" style="left:${(k / C.boucle * 100).toFixed(3)}%">${k}</span>`}`).join('')}<div class="marques"></div><i class="cur" id="o-cur"></i></div></div>
     <div class="rangee"><button class="btn" id="o-rejouer">Reprendre au début</button><button class="btn" id="o-autre">Changer de capteur</button></div>`, arreterOrage);
   const lancer = () => {
     arreterOrage(); const a = ac(); orage = { timers: [], pluie: pluie(a) };
+    const marques = document.querySelector('#o-temps .marques'), pos = t => (t / C.boucle * 100).toFixed(3) + '%';
+    const aiguille = () => {   // barre de temps : position dans la boucle + chrono
+      if (!orage || !$('o-cur')) return; const t = Math.max(0, Math.min(C.boucle, (performance.now() - orage.debut) / 1000));
+      $('o-cur').style.left = pos(t); $('o-sec').textContent = t.toFixed(1).replace('.', ',').padStart(4, '0') + ' s';
+      orage.raf = requestAnimationFrame(aiguille);
+    };
     const cycle = () => {
-      if (!orage) return; const t0 = a.currentTime + 0.1;
+      if (!orage) return; const t0 = a.currentTime + 0.1; orage.debut = performance.now() + 100; if (marques) marques.innerHTML = '';
       for (const ev of C.ev) {
-        orage.timers.push(setTimeout(() => flash(ev.type), (ev.t_eclair + 0.1) * 1000));
+        orage.timers.push(setTimeout(() => { flash(ev.type); marques?.insertAdjacentHTML('beforeend', `<i class="fl" style="left:${pos(ev.t_eclair)}"></i>`); }, (ev.t_eclair + 0.1) * 1000));
         if (ev.type === 'eclair') tonnerre(a, t0 + ev.t_tonnerre, C.km);
       }
       orage.timers.push(setTimeout(cycle, C.boucle * 1000));
     };
-    cycle();
+    cycle(); cancelAnimationFrame(orage.raf); aiguille();
   };
   lancer();
   $('o-rejouer').onclick = lancer; $('o-autre').onclick = () => module60();
