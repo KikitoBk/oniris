@@ -15,9 +15,10 @@
 <style>
 :root{color-scheme:dark;--nuit:#050915;--trait:#8fd8ff;--bleu:#3b8fc4;--blanc:#e8f3ff;--pale:#8aa3c4;--lune:#f3dc9a;--faux:#ff7b8a;--grave:#5a6d93;--bord:rgba(143,216,255,.28)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-html{background:#0d0e12}
+html{background:#0d0e12;--bande:#0d0e12}
+html.appli{background:#24242e;--bande:#24242e}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;color:var(--blanc);font:16px/1.5 "JetBrains Mono",ui-monospace,monospace}
-body{background:linear-gradient(#0d0e12,rgba(13,14,18,0) 90px),radial-gradient(130% 100% at 50% 35%,#121b35 0%,#0a0f1e 55%,#05080f 100%);display:grid;grid-template-columns:92px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 124px;gap:14px;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+body{background:linear-gradient(var(--bande),transparent 90px),radial-gradient(130% 100% at 50% 35%,#121b35 0%,#0a0f1e 55%,#05080f 100%);display:grid;grid-template-columns:92px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 124px;gap:14px;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 :fullscreen{background:#05080f}
 ::backdrop{background:#05080f}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(115deg,rgba(255,255,255,.014) 0 1px,transparent 1px 4px)}
@@ -1171,6 +1172,8 @@ function panneauMJ() {
 $('b-cle').onclick = () => { ac(); blip(660, .05); ouvrirScanner('cle'); };
 $('b-modules').onclick = () => { blip(660, .05); fenetreModules(); };
 $('b-son').onclick = () => { S.son = !S.son; sauver(); majHaut(); ambiance(S.son); if (S.son) blip(880); };
+const modeAppli = () => { const a = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches && !document.fullscreenElement; document.documentElement.classList.toggle('appli', a); document.querySelector('meta[name=theme-color]').content = a ? '#24242e' : '#0d0e12'; };
+modeAppli(); matchMedia('(display-mode: fullscreen)').addEventListener?.('change', modeAppli); document.addEventListener('fullscreenchange', modeAppli);
 if ('serviceWorker' in navigator && window.top === window && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 $('b-plein').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { toast('Plein écran refusé par le navigateur'); } };
 
