@@ -866,7 +866,8 @@ const etatSc = (t, err) => { $('sc-etat').textContent = t; $('sc-etat').classLis
 const avecDelai = (pr, ms) => Promise.race([pr, new Promise((_, ko) => setTimeout(() => ko(new Error('délai')), ms))]);
 async function allumerCamera() {
   flux?.getTracks().forEach(t => t.stop()); flux = null;
-  flux = await avecDelai(navigator.mediaDevices.getUserMedia({ video: { facingMode: face, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }), 7000);
+  flux = await avecDelai(navigator.mediaDevices.getUserMedia({ video: { facingMode: face, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }), 7000);
+  try { const tr = flux.getVideoTracks()[0], cap = tr.getCapabilities?.(); if (cap?.focusMode?.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
   vid.srcObject = flux; await vid.play().catch(() => {});
   $('scanner').classList.toggle('miroir', face === 'user');
 }
@@ -881,7 +882,7 @@ function seuilJaune(hist) {
 async function ouvrirScanner(type) {
   if (!$('fenetre').classList.contains('hidden')) fermer();
   if (!navigator.mediaDevices?.getUserMedia) return repli(type);
-  const el = $('scanner'); el.classList.remove('hidden', 'trouve'); el.classList.toggle('page', type === 'page');
+  const el = $('scanner'); el.classList.remove('hidden', 'trouve'); el.classList.toggle('page', type === 'page' && S.r5 !== 'mires');
   $('sc-titre').textContent = type === 'cle' ? 'Lecteur de clé' : 'Module 46 · révélateur';
   $('sc-alt').textContent = 'Code manuel'; $('sc-alt').classList.toggle('hidden', type !== 'cle');
   ['sc-trace', 'sc-fige', 'sc-filtre', 'sc-reglage'].forEach(i => $(i).classList.add('hidden')); vid.classList.remove('hidden');
@@ -899,7 +900,7 @@ async function ouvrirScanner(type) {
   sc = { type, occupe: false, gel: false, t: 0, n: 0, auto: 110, manuel: null };
   if (type === 'cle') { etatSc('Présentez la clé devant la caméra'); if (!bd) script('lib/jsQR.js').catch(() => {}); }
   else if (S.r5 === 'mires') {
-    etatSc('Montrez une page entière du carnet');
+    etatSc('Approchez le ticket CAL de la caméra');
     try { await script('lib/cv.js'); await script('lib/aruco.js'); await script('lib/aruco_4x4_1000.js'); if (sc) sc.det = new window.AR.Detector({ dictionaryName: 'ARUCO_4X4_1000', maxHammingDistance: 1 }); }
     catch (e) { etatSc('Module de mires indisponible', true); }
   } else { etatSc('Passez la page devant la caméra'); vid.classList.add('hidden'); $('sc-filtre').classList.remove('hidden'); $('sc-reglage').classList.remove('hidden'); $('sc-seuil').value = 110; }
@@ -907,15 +908,16 @@ async function ouvrirScanner(type) {
 }
 function repli(type) { if (type === 'cle') fenetreCle(); else module46Photo(); }
 function fermerScanner() { sc = null; $('scanner').classList.add('hidden'); couperCamera(); }
-function imageCamera(maxL) {
+function imageCamera(maxL, crop = 0) {
   const w = vid.videoWidth, h = vid.videoHeight; if (!w) return null;
-  const k = Math.min(1, maxL / Math.max(w, h)); cvs.width = Math.round(w * k); cvs.height = Math.round(h * k);
-  cx2.drawImage(vid, 0, 0, cvs.width, cvs.height); return cx2.getImageData(0, 0, cvs.width, cvs.height);
+  let sx = 0, sy = 0, sw = w, sh = h; if (crop) { sw = Math.min(w, crop); sh = Math.min(h, crop); sx = (w - sw) / 2; sy = (h - sh) / 2; }
+  const k = Math.min(1, maxL / Math.max(sw, sh)); cvs.width = Math.round(sw * k); cvs.height = Math.round(sh * k);
+  cx2.drawImage(vid, sx, sy, sw, sh, 0, 0, cvs.width, cvs.height); return cx2.getImageData(0, 0, cvs.width, cvs.height);
 }
 async function boucleScan(now) {
   if (!sc) return; requestAnimationFrame(boucleScan);
   if (sc.occupe || sc.gel || vid.readyState < 2) return;
-  const pas = sc.type === 'cle' ? 140 : (S.r5 === 'mires' ? 260 : 66); if (now - sc.t < pas) return;
+  const pas = sc.type === 'cle' ? 140 : (S.r5 === 'mires' ? 180 : 66); if (now - sc.t < pas) return;
   sc.t = now; sc.occupe = true;
   try { if (sc.type === 'cle') await scanCle(); else if (S.r5 === 'mires') scanMires(); else filtreJaune(); } catch (e) {}
   if (sc) sc.occupe = false;
@@ -931,21 +933,30 @@ async function scanCle() {
     setTimeout(() => { fermerScanner(); appliquerCle(+m[1]); }, 1000);
   } else etatSc('Clé inconnue de ce système', true);
 }
+// les mires font 8 à 12 mm : une seule réglage ne suffit pas selon la distance. On alterne les passes d'une image à l'autre.
+const PASSES = [{ maxL: 1920, k: 7 }, { maxL: 1100, k: 2 }, { crop: 1000, maxL: 1000, k: 6 }, { maxL: 1100, k: 4 }, { crop: 1000, maxL: 1000, k: 3 }];
+function detecterMires(det, d, k) {
+  CV.grayscale(d, det.grey); CV.adaptiveThreshold(det.grey, det.thres, k, 7); det.contours = CV.findContours(det.thres, det.binary);
+  let c = det.findCandidates(det.contours, 10, 0.05, 10); c = det.clockwiseCorners(c); c = det.notTooNear(c, 10);
+  return det.findMarkers(det.grey, c, 49).filter(m => m.id < 50);
+}
 function scanMires() {
-  if (!sc.det) return; const d = imageCamera(1100); if (!d) return;
-  const ms = sc.det.detect(d).filter(m => m.id < 50), ids = [...new Set(ms.map(m => m.id))], actif = ids.find(i => D.mires.actives[i] != null);
+  if (!sc.det) return; const ps = PASSES[(sc.n++) % PASSES.length], d = imageCamera(ps.maxL, ps.crop); if (!d) return;
+  const now = performance.now(), ids = [...new Set(detecterMires(sc.det, d, ps.k).map(m => m.id))], actif = ids.find(i => D.mires.actives[i] != null);
+  if (ids.length && actif == null) sc.vide = now;
+  if (actif != null && !(sc.vu?.id === actif && now - sc.vu.t < 3000)) { sc.vu = { id: actif, t: now }; etatSc('Mire repérée · ne bougez plus'); return; }
   if (actif != null) {
-    sc.gel = true; $('scanner').classList.add('trouve');
+    sc.gel = true; sc.vu = null; $('scanner').classList.add('trouve'); imageCamera(1100);
     const f = $('sc-fige'); f.width = cvs.width; f.height = cvs.height; const fx = f.getContext('2d');
     fx.filter = 'grayscale(1) brightness(.35) contrast(1.2)'; fx.drawImage(cvs, 0, 0); fx.filter = 'none';
     f.style.transform = face === 'user' ? 'scaleX(-1)' : ''; f.classList.remove('hidden'); vid.classList.add('hidden');
     const t = $('sc-trace'); t.textContent = D.mires.actives[actif]; setTimeout(() => { if (sc?.gel) t.classList.remove('hidden'); accord([523, 784, 1046], 0.05); }, 900);
     etatSc('Trace nocturne détectée'); $('sc-alt').textContent = 'Page suivante'; $('sc-alt').classList.remove('hidden');
-  } else etatSc(ids.length ? 'Aucune trace sur cette page' : 'Montrez une page entière du carnet');
+  } else if (!sc.vu || now - sc.vu.t > 3000) etatSc(now - (sc.vide || -1e9) < 1500 ? 'Aucune trace sur cette page' : 'Approchez le ticket CAL de la caméra');
 }
 function reprendre() {
   if (!sc) return; sc.gel = false; $('scanner').classList.remove('trouve');
-  ['sc-fige', 'sc-trace', 'sc-alt'].forEach(i => $(i).classList.add('hidden')); vid.classList.remove('hidden'); etatSc('Montrez une page entière du carnet');
+  ['sc-fige', 'sc-trace', 'sc-alt'].forEach(i => $(i).classList.add('hidden')); vid.classList.remove('hidden'); etatSc('Approchez le ticket CAL de la caméra');
 }
 function filtreJaune() {
   const d = imageCamera(640); if (!d) return; const p = d.data, n = d.width * d.height, out = $('sc-filtre');
