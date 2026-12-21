@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=JetBrains+Mono:wght@300;400;600&family=Reenie+Beanie&family=Share+Tech+Mono&display=swap">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <style>
+@font-face{font-family:"Cryptex";src:url(lib/cryptex.ttf) format("truetype");font-display:block}
 :root{color-scheme:dark;--nuit:#050915;--trait:#8fd8ff;--bleu:#3b8fc4;--blanc:#e8f3ff;--pale:#8aa3c4;--lune:#f3dc9a;--faux:#ff7b8a;--grave:#5a6d93;--bord:rgba(143,216,255,.28)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 html{background:#0d0e12;--bande:#0d0e12}
@@ -167,6 +168,33 @@ button:focus-visible{outline:1px solid var(--trait);outline-offset:3px}
     <div id="sc-bloque" class="hidden">Chrome n'autorise pas la caméra pour ce site.<ol><li>Touchez l'icône à gauche de l'adresse</li><li><b>Autorisations</b> › <b>Caméra</b> › <b>Autoriser</b></li><li>Rechargez la page</li></ol></div>
     <div id="sc-etat" class="vfd">Présentez la clé devant la caméra</div>
     <div class="sc-boutons"><button class="btn" id="sc-cam">Changer de caméra</button><button class="btn" id="sc-alt">Code manuel</button><button class="btn" id="sc-fermer">Fermer</button></div>
+  </section>
+  <style>
+  #decodeur{position:absolute;inset:0;z-index:12;background:radial-gradient(ellipse at 50% 45%,#0b1630 0%,#050a17 60%,#02050b 100%);overflow:hidden;touch-action:none}
+  #decodeur::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(143,216,255,.035) 0 1px,transparent 1px 3px)}
+  #dc-titre{position:absolute;left:58px;top:30px;font-size:13px;letter-spacing:.24em;text-transform:uppercase}
+  .dc-corps{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:min(940px,calc(100% - 40px));display:grid;gap:8px}
+  .dc-ligne{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:12px}
+  .dc-anneau{position:relative;height:clamp(84px,13vh,112px);border-radius:18px;overflow:hidden;cursor:grab;
+    background:linear-gradient(90deg,#010308 0%,#0b1630 14%,#1a2d55 50%,#0b1630 86%,#010308 100%);
+    box-shadow:inset 0 0 0 1px rgba(143,216,255,.22),inset 0 10px 18px rgba(255,255,255,.05),inset 0 -14px 22px rgba(0,0,0,.55),0 6px 18px rgba(0,0,0,.5)}
+  .dc-anneau::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.07),transparent 28%,transparent 70%,rgba(0,0,0,.45))}
+  .dc-anneau:active{cursor:grabbing}
+  .dc-c{position:absolute;left:50%;top:0;bottom:0;display:grid;place-items:center;transform-origin:50% 50%;box-shadow:inset 1px 0 0 rgba(143,216,255,.13);pointer-events:none;will-change:transform,opacity}
+  #dc-haut .dc-c span{font:clamp(40px,6.4vh,56px)/1 "Cryptex";color:#d6ecff;text-shadow:0 0 10px rgba(143,216,255,.55)}
+  #dc-bas .dc-c span{font:clamp(34px,5.6vh,48px)/1 "Share Tech Mono",monospace;color:#d6ecff;text-shadow:0 0 10px rgba(143,216,255,.55)}
+  .dc-fl{width:52px;height:52px;border-radius:50%;font-size:26px;color:#b9d6f5;background:radial-gradient(circle at 40% 30%,#22305a,#0b1226);box-shadow:inset 0 0 0 1px rgba(143,216,255,.25),0 3px 0 #04070e}
+  .dc-fl:active{transform:translateY(2px);box-shadow:inset 0 0 0 1px rgba(143,216,255,.35),0 1px 0 #04070e}
+  .dc-legende{position:absolute;left:0;right:0;bottom:92px;text-align:center;font-size:11px;letter-spacing:.2em;text-transform:uppercase}
+  </style>
+  <section id="decodeur" class="hidden" aria-label="décodeur">
+    <div id="dc-titre" class="vfd">Module 66 · décodeur</div>
+    <div class="dc-corps">
+      <div class="dc-ligne"><button class="dc-fl" data-r="haut" data-d="-1" aria-label="tourner à gauche">‹</button><div class="dc-anneau" id="dc-haut"></div><button class="dc-fl" data-r="haut" data-d="1" aria-label="tourner à droite">›</button></div>
+      <div class="dc-ligne"><button class="dc-fl" data-r="bas" data-d="-1" aria-label="anneau des lettres à gauche">‹</button><div class="dc-anneau" id="dc-bas"></div><button class="dc-fl" data-r="bas" data-d="1" aria-label="anneau des lettres à droite">›</button></div>
+    </div>
+    <div class="dc-legende grave">anneau du haut : tourner le décodeur · anneau du bas : régler les lettres</div>
+    <div class="sc-boutons"><button class="btn" id="dc-fermer">Fermer</button></div>
   </section>
 </main>
 
@@ -1039,7 +1067,7 @@ function entrerSequence(n, anim) {
 // ------------------------------------------------------------------ modules
 function fenetreModules() {
   pave({ titre: 'Modules', longueur: 2, note: 'Numéro du module', ok: (v, info) => {
-    if (v === '50') module50(); else if (v === '46') module46(); else if (v === '60') module60();
+    if (v === '50') module50(); else if (v === '46') module46(); else if (v === '60') module60(); else if (v === '66') module66();
     else { info('Aucun module à ce numéro', true); blip(180, .2, .07, 'sawtooth'); return false; }
   } });
 }
@@ -1066,6 +1094,54 @@ function module50() {
 
 // --- 46 : module révélateur (mode jaune ou mode mires, choisi par le maître du jeu)
 function module46() { ouvrirScanner('page'); }
+
+// ------------------------------------------------------------------ module 66 : décodeur (double du cryptex)
+// Anneau du haut : les 26 symboles (police Cryptex, A = rond plein = S01). Anneau du bas : A..Z.
+// Réglage X = lettre sous le rond plein ; le symbole k se lit alors sur la lettre X + k - 1.
+const DC = { rT: 0, rB: 0, drag: null, anim: 0, cran: 0, prete: false }; window.ONIRIS_DC = DC;
+const PAS = Math.PI * 2 / 26;
+function dcConstruire() {
+  if (DC.prete) return; DC.prete = true;
+  for (const id of ['dc-haut', 'dc-bas']) {
+    const el = $(id); el.innerHTML = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c => `<div class="dc-c"><span>${c}</span></div>`).join('');
+    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); cancelAnimationFrame(DC.anim); DC.drag = { haut: id === 'dc-haut', x: e.clientX, t0: DC.rT, b0: DC.rB }; });
+    el.addEventListener('pointermove', e => {
+      if (!DC.drag) return; const d = (e.clientX - DC.drag.x) / dcCase();
+      DC.rB = DC.drag.b0 - d; if (DC.drag.haut) DC.rT = DC.drag.t0 - d; dcRendu();
+    });
+    const fin = () => { if (DC.drag) { DC.drag = null; dcAller(Math.round(DC.rT), Math.round(DC.rB)); } };
+    el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin);
+  }
+  document.querySelectorAll('.dc-fl').forEach(b => b.onclick = () => { const d = +b.dataset.d; dcAller(Math.round(DC.rT) + (b.dataset.r === 'haut' ? d : 0), Math.round(DC.rB) + d); });
+  new ResizeObserver(() => { if (!$('decodeur').classList.contains('hidden')) dcRendu(); }).observe($('dc-haut'));
+  $('dc-fermer').onclick = () => { blip(520, .05); $('decodeur').classList.add('hidden'); };
+  addEventListener('keydown', e => { if (e.key === 'Escape') $('decodeur').classList.add('hidden'); });
+}
+const dcRayon = () => $('dc-haut').clientWidth / 2 * 0.97;
+const dcCase = () => dcRayon() * PAS;
+function dcRendu() {
+  const R = dcRayon(), w = R * PAS;
+  for (const [id, r] of [['dc-haut', DC.rT], ['dc-bas', DC.rB]]) {
+    [...$(id).children].forEach((c, i) => {
+      let a = (i - r) * PAS; a -= Math.PI * 2 * Math.round(a / (Math.PI * 2)); const co = Math.cos(a);
+      if (co < 0.05) { c.style.visibility = 'hidden'; return; }
+      c.style.visibility = ''; c.style.width = w + 'px'; c.style.marginLeft = -w / 2 + 'px';
+      c.style.transform = `translateX(${(R * Math.sin(a)).toFixed(1)}px) scaleX(${co.toFixed(3)})`; c.style.opacity = (0.1 + 0.9 * co * co).toFixed(3);
+    });
+  }
+  const cran = Math.round(DC.rB) * 100 + Math.round(DC.rT); if (cran !== DC.cran) { DC.cran = cran; blip(1400 + (Math.round(DC.rB - DC.rT) % 26 + 26) % 26 * 12, .018, .025); }
+}
+function dcAller(t, b) {
+  const t0 = DC.rT, b0 = DC.rB, d0 = performance.now();
+  cancelAnimationFrame(DC.anim);
+  const pas = now => { const k = Math.min(1, (now - d0) / 170), e = 1 - (1 - k) ** 3; DC.rT = t0 + (t - t0) * e; DC.rB = b0 + (b - b0) * e; dcRendu(); if (k < 1) DC.anim = requestAnimationFrame(pas); };
+  DC.anim = requestAnimationFrame(pas);
+}
+function module66() {
+  ac(); if (!$('fenetre').classList.contains('hidden')) fermer(); if (sc) fermerScanner();
+  dcConstruire(); $('decodeur').classList.remove('hidden'); accord([392, 523, 659], 0.04);
+  requestAnimationFrame(() => dcRendu());
+}
 function module46Photo() {
   ouvrir('Module 46 · révélateur', `<p class="note" style="margin-top:0">Photographiez une page du carnet, entière et bien à plat, sous une bonne lumière.</p>
     <div class="rangee"><button class="btn plein" id="r-photo">Photographier une page</button></div><div id="r-res"></div>`);
