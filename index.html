@@ -901,7 +901,7 @@ async function ouvrirScanner(type) {
   if (type === 'cle') { etatSc('Présentez la clé devant la caméra'); if (!bd) script('lib/jsQR.js').catch(() => {}); }
   else if (S.r5 === 'mires') {
     etatSc('Approchez le ticket CAL de la caméra');
-    try { await script('lib/cv.js'); await script('lib/aruco.js'); await script('lib/aruco_4x4_1000.js'); if (sc) sc.det = new window.AR.Detector({ dictionaryName: 'ARUCO_4X4_1000', maxHammingDistance: 1 }); }
+    try { await script('lib/cv.js'); await script('lib/aruco.js'); await script('lib/aruco_4x4_1000.js'); if (sc) sc.det = detecteurMires(); }
     catch (e) { etatSc('Module de mires indisponible', true); }
   } else { etatSc('Passez la page devant la caméra'); vid.classList.add('hidden'); $('sc-filtre').classList.remove('hidden'); $('sc-reglage').classList.remove('hidden'); $('sc-seuil').value = 110; }
   blip(520, .06); requestAnimationFrame(boucleScan);
@@ -926,12 +926,30 @@ async function scanCle() {
   let t = null;
   if (bd) { try { const r = await bd.detect(vid); if (r.length) t = r[0].rawValue; } catch (e) { bd = null; script('lib/jsQR.js').catch(() => {}); } }
   if (!t && window.jsQR) for (const L of [720, 480, 960]) { const d = imageCamera(L); if (!d) return; const r = window.jsQR(d.data, d.width, d.height, { inversionAttempts: 'dontInvert' }); if (r?.data) { t = r.data; break; } }
+  if (!t && window.jsQR && sc) { sc.nq = (sc.nq || 0) + 1; if (sc.nq % 2 === 0) { const d = imageCamera(720); if (d) { cx2.save(); cx2.setTransform(-1, 0, 0, 1, cvs.width, 0); cx2.drawImage(cvs, 0, 0); cx2.restore(); const e = cx2.getImageData(0, 0, cvs.width, cvs.height), r = window.jsQR(e.data, e.width, e.height, { inversionAttempts: 'dontInvert' }); if (r?.data) t = r.data; } } }
   if (!t || !sc) return;
   const m = /^ONIRIS:SEQ:(\d):(\d{4})$/.exec(t);
   if (m && D.cles[m[2]] === +m[1]) {
     sc.gel = true; $('scanner').classList.add('trouve'); etatSc(`Clé de séquence ${ROM[+m[1]]} reconnue`); accord([523, 784, 1046], 0.05);
     setTimeout(() => { fermerScanner(); appliquerCle(+m[1]); }, 1000);
   } else etatSc('Clé inconnue de ce système', true);
+}
+// Détecteur limité aux 50 mires du carnet, qui relit aussi l'image en miroir :
+// certaines caméras avant livrent une image inversée, et une mire inversée ne se lit plus (sauf les symétriques, ex. CAL 17).
+// Aucun mélange possible : une mire inversée n'est jamais à moins de 2 cases d'une autre mire du jeu.
+function detecteurMires() {
+  const det = new window.AR.Detector({ dictionaryName: 'ARUCO_4X4_1000', maxHammingDistance: 1 }), dic = det.dictionary;
+  dic.codeList = dic.codeList.filter(c => dic.codes[c].id < 50);
+  for (const c of Object.keys(dic.codes)) if (dic.codes[c].id >= 50) delete dic.codes[c];
+  dic.tau = 2;   // tolère 1 case mal lue : les 50 mires diffèrent toutes d'au moins 4 cases
+  const lire = window.AR.Detector.prototype.getMarker;
+  det.getMarker = function (img, cand) {
+    const m = lire.call(this, img, cand); if (m) return m;
+    const w = img.width, h = img.height, src = img.data, md = new Uint8ClampedArray(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) md[y * w + x] = src[y * w + (w - 1 - x)];
+    return lire.call(this, { width: w, height: h, data: md }, cand);
+  };
+  return det;
 }
 // les mires font 8 à 12 mm : une seule réglage ne suffit pas selon la distance. On alterne les passes d'une image à l'autre.
 const PASSES = [{ maxL: 1920, k: 7 }, { maxL: 1100, k: 2 }, { crop: 1000, maxL: 1000, k: 6 }, { maxL: 1100, k: 4 }, { crop: 1000, maxL: 1000, k: 3 }];
