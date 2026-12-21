@@ -279,14 +279,8 @@ input[type=range]{width:100%;accent-color:var(--trait);height:44px}
 #ciel{position:relative;height:220px;border-radius:14px;overflow:hidden;border:1px solid var(--bord);background:linear-gradient(#070d22,#0c1534 70%,#121c3c)}
 #ciel .horizon{position:absolute;left:0;right:0;bottom:0;height:46px;background:#050915;clip-path:polygon(0 60%,8% 40%,15% 55%,24% 30%,33% 50%,41% 42%,50% 58%,58% 35%,66% 48%,75% 28%,84% 46%,92% 38%,100% 52%,100% 100%,0 100%)}
 #ciel .lueur{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#dfe9ff,#8fa9e8 40%,transparent 75%);opacity:0}
-#o-temps{position:relative;height:52px;margin-top:10px;border-radius:10px;background:linear-gradient(#0a1226,#060b19);box-shadow:inset 0 0 0 1px var(--bord),inset 0 -8px 14px rgba(0,0,0,.4)}
-#o-temps .piste{position:absolute;left:16px;right:16px;top:0;bottom:0}
-#o-temps .tk{position:absolute;bottom:0;width:1px;height:7px;background:rgba(143,216,255,.3)}
-#o-temps .tk.l{height:14px;background:rgba(143,216,255,.65)}
-#o-temps .nb{position:absolute;bottom:16px;transform:translateX(-50%);font-size:10px;letter-spacing:.08em;color:var(--pale)}
-#o-temps .fl{position:absolute;top:5px;width:3px;height:16px;margin-left:-1.5px;border-radius:2px;background:#eef4ff;box-shadow:0 0 8px #8fd8ff,0 0 2px #fff}
-#o-temps .cur{position:absolute;top:3px;bottom:0;width:2px;margin-left:-1px;background:var(--lune);box-shadow:0 0 8px rgba(243,220,154,.85)}
-#ciel .chrono{position:absolute;right:14px;top:9px;font-size:18px;letter-spacing:.12em}
+#o-temps{position:relative;height:8px;margin-top:12px;border-radius:4px;overflow:hidden;background:#060b19;box-shadow:inset 0 0 0 1px var(--bord)}
+#o-temps .rempli{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,rgba(59,143,196,.5),var(--trait));box-shadow:0 0 8px rgba(143,216,255,.6)}
 #ciel .info{position:absolute;left:14px;top:12px;font-size:12px;letter-spacing:.2em;color:var(--pale);text-transform:uppercase}
 </style>
 <div id="fenetre" class="hidden" role="dialog" aria-modal="true">
@@ -1247,21 +1241,19 @@ function module60(choix) {
     return;
   }
   const C = D.orage[choix];
-  ouvrir(`Module 60 · capteur ${choix}`, `<div id="ciel"><div class="lueur"></div><div class="horizon"></div><div class="info">capteur ${choix} · enregistrement en boucle</div><div class="chrono vfd" id="o-sec">00,0 s</div></div>
-    <div id="o-temps"><div class="piste">${Array.from({ length: C.boucle + 1 }, (_, k) => `<i class="tk${k % 5 ? '' : ' l'}" style="left:${(k / C.boucle * 100).toFixed(3)}%"></i>${k % 5 ? '' : `<span class="nb" style="left:${(k / C.boucle * 100).toFixed(3)}%">${k}</span>`}`).join('')}<div class="marques"></div><i class="cur" id="o-cur"></i></div></div>
+  ouvrir(`Module 60 · capteur ${choix}`, `<div id="ciel"><div class="lueur"></div><div class="horizon"></div><div class="info">capteur ${choix} · enregistrement en boucle</div></div>
+    <div id="o-temps"><div class="rempli" id="o-cur"></div></div>
     <div class="rangee"><button class="btn" id="o-rejouer">Reprendre au début</button><button class="btn" id="o-autre">Changer de capteur</button></div>`, arreterOrage);
   const lancer = () => {
     arreterOrage(); const a = ac(); orage = { timers: [], pluie: pluie(a) };
-    const marques = document.querySelector('#o-temps .marques'), pos = t => (t / C.boucle * 100).toFixed(3) + '%';
-    const aiguille = () => {   // barre de temps : position dans la boucle + chrono
+    const aiguille = () => {   // barre qui se remplit sur la durée de la boucle (repère du début)
       if (!orage || !$('o-cur')) return; const t = Math.max(0, Math.min(C.boucle, (performance.now() - orage.debut) / 1000));
-      $('o-cur').style.left = pos(t); $('o-sec').textContent = t.toFixed(1).replace('.', ',').padStart(4, '0') + ' s';
-      orage.raf = requestAnimationFrame(aiguille);
+      $('o-cur').style.width = (t / C.boucle * 100).toFixed(2) + '%'; orage.raf = requestAnimationFrame(aiguille);
     };
     const cycle = () => {
-      if (!orage) return; const t0 = a.currentTime + 0.1; orage.debut = performance.now() + 100; if (marques) marques.innerHTML = '';
+      if (!orage) return; const t0 = a.currentTime + 0.1; orage.debut = performance.now() + 100;
       for (const ev of C.ev) {
-        orage.timers.push(setTimeout(() => { flash(ev.type); marques?.insertAdjacentHTML('beforeend', `<i class="fl" style="left:${pos(ev.t_eclair)}"></i>`); }, (ev.t_eclair + 0.1) * 1000));
+        orage.timers.push(setTimeout(() => flash(ev.type), (ev.t_eclair + 0.1) * 1000));
         if (ev.type === 'eclair') tonnerre(a, t0 + ev.t_tonnerre, C.km);
       }
       orage.timers.push(setTimeout(cycle, C.boucle * 1000));
