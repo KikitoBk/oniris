@@ -1155,12 +1155,14 @@ function panneauMJ() {
       <span class="rangee" style="margin:0">${MISSIONS[n].rem.filter(r => !S.solved[r]).map(r => `<button class="btn" data-a="val-${r}">${TYPES[r]}</button>`).join('') || '<small class="note">toutes stabilisées</small>'}</span></div>` : ''}
     <div class="ligne" style="justify-content:space-between;flex-wrap:wrap"><span><b>Codes</b><small>${Object.entries(D.codes).map(([r, c]) => `${r} ${c}`).join(' · ')}</small></span></div>
     <div class="ligne" style="justify-content:space-between;flex-wrap:wrap"><span><b>Réinitialiser la partie</b><small>Efface toute la progression</small></span><button class="btn" data-a="raz">Effacer</button></div>
+    <div class="ligne" style="justify-content:space-between;flex-wrap:wrap"><span><b>Mettre à jour l'appareil</b><small>Recharge la dernière version, garde la progression</small></span><button class="btn" data-a="maj">Recharger</button></div>
   </div>`);
   $('f-corps').onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'jaune' || a === 'mires') { S.r5 = a; sauver(); panneauMJ(); toast(`Révélateur : mode ${a}`); }
     else if (a.startsWith('seq')) { const k = +a.slice(3); S.awake = true; S.mission = k; sauver(); fermer(); entrerSequence(k, true); }
     else if (a.startsWith('val-')) { fermer(); stabiliser(a.slice(4)); }
+    else if (a === 'maj') { b.textContent = '…'; (async () => { try { await Promise.all((await caches.keys()).map(k => caches.delete(k))); const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch (e) {} location.replace(location.pathname + '?v=' + Date.now()); })(); }
     else if (a === 'raz') { if (b.dataset.sur) { S = structuredClone(DEFAUT); sauver(); fermer(); location.reload(); } else { b.dataset.sur = 1; b.textContent = 'Confirmer'; } }
   };
 }
