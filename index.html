@@ -171,6 +171,7 @@ button:focus-visible{outline:1px solid var(--trait);outline-offset:3px}
   </section>
   <style>
   #sc-trace.vide{opacity:.6;font-size:26px}
+  #sc-trace.long{white-space:pre-line;width:min(760px,86%);text-align:center;line-height:.95;font-size:clamp(46px,7.4vw,88px);text-wrap:balance}
   #decodeur{position:absolute;inset:0;z-index:12;background:radial-gradient(ellipse at 50% 45%,#0b1630 0%,#050a17 60%,#02050b 100%);overflow:hidden;touch-action:none}
   #decodeur::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(143,216,255,.035) 0 1px,transparent 1px 3px)}
   #dc-titre{position:absolute;left:58px;top:30px;font-size:13px;letter-spacing:.24em;text-transform:uppercase}
@@ -1003,7 +1004,7 @@ function montrerTrace(actif) {
     const f = $('sc-fige'); f.width = cvs.width; f.height = cvs.height; const fx = f.getContext('2d');
     fx.filter = 'grayscale(1) brightness(.35) contrast(1.2)'; fx.drawImage(cvs, 0, 0); fx.filter = 'none';
     f.style.transform = face === 'user' ? 'scaleX(-1)' : ''; f.classList.remove('hidden'); vid.classList.add('hidden');
-    const t = $('sc-trace'), trace = D.mires.actives[actif], cal = 'CAL ' + String(actif).padStart(2, '0'); t.textContent = trace ?? 'aucune trace'; t.classList.toggle('vide', trace == null);
+    const t = $('sc-trace'), trace = D.mires.actives[actif], cal = 'CAL ' + String(actif).padStart(2, '0'); t.textContent = trace ?? 'aucune trace'; t.classList.toggle('vide', trace == null); t.classList.toggle('long', (trace || '').length > 12);
     setTimeout(() => { if (!sc?.gel) return; t.classList.remove('hidden'); if (trace != null) accord([523, 784, 1046], 0.05); else blip(300, .18, .05); }, 900);
     etatSc(trace != null ? cal + ' · trace nocturne détectée' : cal + ' lue · rien sur cette page'); $('sc-alt').textContent = 'Page suivante'; $('sc-alt').classList.remove('hidden');
   }
