@@ -1,13 +1,20 @@
-// réseau d'abord, en revalidant toujours auprès du serveur (les mises à jour arrivent tout de suite) ; cache en secours sans wifi
-const CACHE = 'oniris-v2';
-self.addEventListener('install', e => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+// Réseau d'abord (revalidé auprès du serveur) ; copie de secours si le réseau échoue ou traîne plus de 8 s.
+const CACHE = 'oniris-v3', DELAI = 8000;
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
-  const local = new URL(req.url).origin === location.origin;
-  const cle = local ? new URL(req.url).pathname : req.url;   // ignore ?v=… pour le cache de secours
-  e.respondWith(fetch(req, local ? { cache: 'no-cache' } : {}).then(rep => {
-    if (rep.ok && (local || req.url.startsWith('https://fonts.'))) { const c = rep.clone(); caches.open(CACHE).then(k => k.put(cle, c)); }
+  const url = new URL(req.url), local = url.origin === location.origin;
+  if (!local && !req.url.startsWith('https://fonts.')) return;
+  let cle = local ? url.pathname : req.url; if (local && cle.endsWith('/')) cle += 'index.html';
+  const reseau = fetch(req, local ? { cache: 'no-cache' } : {}).then(rep => {
+    if (rep.ok) { const c = rep.clone(); e.waitUntil(caches.open(CACHE).then(k => k.put(cle, c)).catch(() => {})); }
     return rep;
-  }).catch(() => caches.match(cle)));
+  });
+  e.respondWith((async () => {
+    const secours = await caches.match(cle).catch(() => undefined);   // toutes générations de cache confondues
+    if (!secours) return reseau;
+    const attente = new Promise(r => setTimeout(() => r(secours), DELAI));
+    return Promise.race([reseau.then(r => r.status >= 500 ? secours : r).catch(() => secours), attente]);
+  })());
 });

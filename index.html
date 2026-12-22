@@ -1289,7 +1289,7 @@ function panneauMJ() {
     if (a === 'jaune' || a === 'mires') { S.r5 = a; sauver(); panneauMJ(); toast(`Révélateur : mode ${a}`); }
     else if (a.startsWith('seq')) { const k = +a.slice(3); S.awake = true; S.mission = k; sauver(); fermer(); entrerSequence(k, true); }
     else if (a.startsWith('val-')) { fermer(); stabiliser(a.slice(4)); }
-    else if (a === 'maj') { b.textContent = '…'; (async () => { try { await Promise.all((await caches.keys()).map(k => caches.delete(k))); const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch (e) {} location.replace(location.pathname + '?v=' + Date.now()); })(); }
+    else if (a === 'maj') { b.textContent = '…'; sauver(); location.replace(location.pathname + '?v=' + Date.now());   /* le service worker va toujours chercher la version en ligne ; on garde la copie de secours */ }
     else if (a === 'raz') { if (b.dataset.sur) { S = structuredClone(DEFAUT); sauver(); fermer(); location.reload(); } else { b.dataset.sur = 1; b.textContent = 'Confirmer'; } }
   };
 }
