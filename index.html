@@ -170,6 +170,7 @@ button:focus-visible{outline:1px solid var(--trait);outline-offset:3px}
     <div class="sc-boutons"><button class="btn" id="sc-cam">Changer de caméra</button><button class="btn" id="sc-alt">Code manuel</button><button class="btn" id="sc-fermer">Fermer</button></div>
   </section>
   <style>
+  #sc-trace.vide{opacity:.6;font-size:26px}
   #decodeur{position:absolute;inset:0;z-index:12;background:radial-gradient(ellipse at 50% 45%,#0b1630 0%,#050a17 60%,#02050b 100%);overflow:hidden;touch-action:none}
   #decodeur::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(143,216,255,.035) 0 1px,transparent 1px 3px)}
   #dc-titre{position:absolute;left:58px;top:30px;font-size:13px;letter-spacing:.24em;text-transform:uppercase}
@@ -991,11 +992,10 @@ function detecterMires(det, d, k) {
 }
 function scanMires() {
   if (!sc.det) return; const ps = PASSES[(sc.n++) % PASSES.length], d = imageCamera(ps.maxL, ps.crop); if (!d) return;
-  const now = performance.now(), ids = [...new Set(detecterMires(sc.det, d, ps.k).map(m => m.id))], actif = ids.find(i => D.mires.actives[i] != null);
-  if (ids.length && actif == null) sc.vide = now;
+  const now = performance.now(), ids = [...new Set(detecterMires(sc.det, d, ps.k).map(m => m.id))], actif = ids.find(i => D.mires.actives[i] != null) ?? ids.find(i => D.mires.vides.includes(i));
   if (actif != null && !(sc.vu?.id === actif && now - sc.vu.t < 3000)) { sc.vu = { id: actif, t: now }; etatSc('Mire repérée · ne bougez plus'); return; }
   if (actif != null) montrerTrace(actif);
-  else if (!sc.vu || now - sc.vu.t > 3000) etatSc(now - (sc.vide || -1e9) < 1500 ? 'Aucune trace sur cette page' : 'Approchez le ticket CAL de la caméra');
+  else if (!sc.vu || now - sc.vu.t > 3000) etatSc('Approchez le ticket CAL de la caméra');
 }
 function montrerTrace(actif) {
   {
@@ -1003,16 +1003,17 @@ function montrerTrace(actif) {
     const f = $('sc-fige'); f.width = cvs.width; f.height = cvs.height; const fx = f.getContext('2d');
     fx.filter = 'grayscale(1) brightness(.35) contrast(1.2)'; fx.drawImage(cvs, 0, 0); fx.filter = 'none';
     f.style.transform = face === 'user' ? 'scaleX(-1)' : ''; f.classList.remove('hidden'); vid.classList.add('hidden');
-    const t = $('sc-trace'); t.textContent = D.mires.actives[actif]; setTimeout(() => { if (sc?.gel) t.classList.remove('hidden'); accord([523, 784, 1046], 0.05); }, 900);
-    etatSc('Trace nocturne détectée'); $('sc-alt').textContent = 'Page suivante'; $('sc-alt').classList.remove('hidden');
+    const t = $('sc-trace'), trace = D.mires.actives[actif], cal = 'CAL ' + String(actif).padStart(2, '0'); t.textContent = trace ?? 'aucune trace'; t.classList.toggle('vide', trace == null);
+    setTimeout(() => { if (!sc?.gel) return; t.classList.remove('hidden'); if (trace != null) accord([523, 784, 1046], 0.05); else blip(300, .18, .05); }, 900);
+    etatSc(trace != null ? cal + ' · trace nocturne détectée' : cal + ' lue · rien sur cette page'); $('sc-alt').textContent = 'Page suivante'; $('sc-alt').classList.remove('hidden');
   }
 }
 function saisirCal() {
   const type = sc?.type; if (!type) return; sc.occupe = true;
   pave({ titre: 'Révélateur · ticket CAL', longueur: 2, note: 'Numéro écrit sur le ticket (CAL …)', ok: (v, info) => {
     const id = +v;
-    if (D.mires.actives[id] != null) { fermer(); if (sc) { sc.occupe = false; montrerTrace(id); } return; }
-    info(D.mires.vides.includes(id) ? 'Aucune trace sur cette page' : 'Aucun ticket à ce numéro', true); blip(180, .2, .07, 'sawtooth'); return false;
+    if (D.mires.actives[id] != null || D.mires.vides.includes(id)) { fermer(); if (sc) { sc.occupe = false; montrerTrace(id); } return; }
+    info('Aucun ticket à ce numéro', true); blip(180, .2, .07, 'sawtooth'); return false;
   } });
   surFermer = () => { if (sc) sc.occupe = false; };
 }
