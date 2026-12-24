@@ -210,7 +210,7 @@ button:focus-visible{outline:1px solid var(--trait);outline-offset:3px}
 #intro h1{margin:0;font:300 clamp(36px,6.4vw,74px)/1.08 "Cormorant Garamond",serif;color:var(--blanc);text-shadow:0 0 34px rgba(143,216,255,.45);text-wrap:balance}
 #intro p{margin:0;font:400 clamp(20px,2.5vw,27px)/1.45 "Cormorant Garamond",serif;color:#b9cfe8;text-wrap:balance;max-width:36em}
 #intro p.fort{color:var(--lune);font-size:clamp(22px,2.9vw,32px)}
-#intro h1{animation-delay:.9s!important}#intro p.fort{animation-delay:2.3s!important}#intro p.suite{animation-delay:3.6s!important}#intro .btn{animation-delay:5.2s!important}
+#intro h1{animation-delay:.9s!important}#intro p.fort{animation-delay:2.3s!important}#intro p.suite{animation-delay:3.6s!important}#intro p.fin{animation-delay:5.4s!important;font-size:clamp(20px,2.4vw,26px)}#intro .btn{animation-delay:5.2s!important}
 @keyframes monte{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes tour{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#intro svg .tour{animation:none}}
@@ -222,6 +222,7 @@ button:focus-visible{outline:1px solid var(--trait);outline-offset:3px}
     <h1>À la recherche du rêve inaccessible</h1>
     <p class="fort">Une aventure d'environ une heure vous attend.</p>
     <p class="suite">Un carnet, des cartes, et une machine capable de reconstruire les nuits. Chaque rêve laisse des traces : à vous de les suivre, jusqu'à celui que personne n'a encore pu atteindre.</p>
+    <p class="fort fin" id="in-fin">ONIRIS est en veille. Présentez-lui la clé I, et la première nuit commencera.</p>
     <button class="btn" id="in-go">Commencer</button>
   </div>
 </section>
@@ -1111,7 +1112,7 @@ function introduction(suite) {
     raf = requestAnimationFrame(ciel);
   };
   raf = requestAnimationFrame(ciel);
-  $('in-go').classList.toggle('hidden', !suite);
+  $('in-go').classList.toggle('hidden', !suite); $('in-fin').classList.toggle('hidden', !!suite);
   if (suite) accord([196, 294, 392, 587], 0.05);
   $('in-go').onclick = () => { $('in-go').onclick = null; ac(); el.classList.add('part'); setTimeout(() => { el.classList.add('hidden'); cancelAnimationFrame(raf); }, 1400); suite?.(); };
 }
