@@ -199,6 +199,32 @@ button:focus-visible{outline:1px solid var(--trait);outline-offset:3px}
     <div class="sc-boutons"><button class="btn" id="dc-fermer">Fermer</button></div>
   </section>
 </main>
+<style>
+#intro{position:fixed;inset:0;z-index:60;display:grid;place-items:center;overflow:auto;padding:max(28px,env(safe-area-inset-top)) 24px 28px;background:radial-gradient(circle at 50% 38%,#16244f 0%,#0a1026 45%,#04060d 100%);transition:opacity 1.4s;opacity:1}
+#intro.hidden{display:none}#intro.part{opacity:0;pointer-events:none}
+#intro canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#intro .texte{position:relative;display:grid;justify-items:center;text-align:center;gap:clamp(18px,3.4vh,30px);max-width:760px}
+#intro .texte>*{opacity:0;animation:monte 1.8s ease-out forwards}
+#intro svg{width:clamp(84px,15vh,128px);overflow:visible;filter:drop-shadow(0 0 14px rgba(143,216,255,.45))}
+#intro svg .tour{animation:tour 90s linear infinite;transform-origin:0 0}
+#intro h1{margin:0;font:300 clamp(36px,6.4vw,74px)/1.08 "Cormorant Garamond",serif;color:var(--blanc);text-shadow:0 0 34px rgba(143,216,255,.45);text-wrap:balance}
+#intro p{margin:0;font:400 clamp(20px,2.5vw,27px)/1.45 "Cormorant Garamond",serif;color:#b9cfe8;text-wrap:balance;max-width:36em}
+#intro p.fort{color:var(--lune);font-size:clamp(22px,2.9vw,32px)}
+#intro h1{animation-delay:.9s!important}#intro p.fort{animation-delay:2.3s!important}#intro p.suite{animation-delay:3.6s!important}#intro .btn{animation-delay:5.2s!important}
+@keyframes monte{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes tour{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#intro svg .tour{animation:none}}
+</style>
+<section id="intro" class="hidden" aria-label="introduction">
+  <canvas id="in-ciel"></canvas>
+  <div class="texte">
+    <svg viewBox="-40 -40 80 80" aria-hidden="true"><g class="tour" fill="none" stroke="#8fd8ff"><circle r="36" stroke-width=".7" stroke-dasharray=".8 3.2" opacity=".7"/><circle r="29" stroke-width=".8"/><circle r="26.5" stroke-width="3" stroke-dasharray=".5 3.66" opacity=".7"/></g><path d="M6 -12.5A13.5 13.5 0 1 0 12.8 5.6A11 11 0 0 1 6 -12.5Z" fill="#f3dc9a"/></svg>
+    <h1>À la recherche du rêve inaccessible</h1>
+    <p class="fort">Une aventure d'environ une heure vous attend.</p>
+    <p class="suite">Un carnet, des cartes, et une machine capable de reconstruire les nuits. Chaque rêve laisse des traces : à vous de les suivre, jusqu'à celui que personne n'a encore pu atteindre.</p>
+    <button class="btn" id="in-go">Commencer</button>
+  </div>
+</section>
 
 <!-- ===== console : lecteur de clé, réceptacles, port module ===== -->
 <style>
@@ -961,7 +987,7 @@ async function scanCle() {
   if (!t && window.jsQR) for (const L of [720, 480, 960]) { const d = imageCamera(L); if (!d) return; const r = window.jsQR(d.data, d.width, d.height, { inversionAttempts: 'dontInvert' }); if (r?.data) { t = r.data; break; } }
   if (!t && window.jsQR && sc) { sc.nq = (sc.nq || 0) + 1; if (sc.nq % 2 === 0) { const d = imageCamera(720); if (d) { cx2.save(); cx2.setTransform(-1, 0, 0, 1, cvs.width, 0); cx2.drawImage(cvs, 0, 0); cx2.restore(); const e = cx2.getImageData(0, 0, cvs.width, cvs.height), r = window.jsQR(e.data, e.width, e.height, { inversionAttempts: 'dontInvert' }); if (r?.data) t = r.data; } } }
   if (!t || !sc) return;
-  const m = /^ONIRIS:SEQ:(\d):(\d{4})$/.exec(t);
+  const m = lireCle(t);
   if (m && D.cles[m[2]] === +m[1]) {
     sc.gel = true; $('scanner').classList.add('trouve'); etatSc(`Clé de séquence ${ROM[+m[1]]} reconnue`); accord([523, 784, 1046], 0.05);
     setTimeout(() => { fermerScanner(); appliquerCle(+m[1]); }, 1000);
@@ -1051,7 +1077,7 @@ function fenetreCle() {
     const img = await prendrePhoto(); if (!img) return;
     $('c-note').textContent = 'Lecture de la clé…'; $('c-note').classList.remove('erreur');
     const t = await lireQR(img);
-    const m = /^ONIRIS:SEQ:(\d):(\d{4})$/.exec(t || '');
+    const m = lireCle(t || '');
     if (m && D.cles[m[2]] === +m[1]) { fermer(); appliquerCle(+m[1]); }
     else { $('c-note').textContent = t ? 'Clé inconnue de ce système' : 'Aucune clé lisible — recommencez, bien en face, sans reflet'; $('c-note').classList.add('erreur'); blip(180, .2, .07, 'sawtooth'); }
   };
@@ -1062,14 +1088,34 @@ function codeCle() {
     if (v in D.cles) { fermer(); appliquerCle(D.cles[v]); } else { info('Clé inconnue de ce système', true); blip(180, .2, .07, 'sawtooth'); return false; }
   } });
 }
+// une clé = le texte des cartes imprimées, ou l'adresse …/oniris/0 du QR d'invitation (équivaut à la clé 0)
+function lireCle(t) { return /\/oniris\/0\/?$/i.test(t) ? [t, '0', '5081'] : /^ONIRIS:SEQ:(\d):(\d{4})$/.exec(t); }
 function appliquerCle(n) {
   if (n === 0) {
-    if (S.awake) { toast('Système déjà éveillé'); return; }
-    S.awake = true; sauver(); eveil(); return;
+    const deja = S.awake; S.awake = true; sauver();
+    introduction(() => { if (!deja || !S.mission) eveil(); }); return;
   }
   S.awake = true; S.mission = n; sauver();
   entrerSequence(n, true);
 }
+// écran d'introduction : ouvert par la clé 0, ou par l'adresse …/oniris/0 (QR d'invitation) ; pas de bouton sur téléphone, on joue sur la tablette
+function introduction(suite) {
+  const el = $('intro'), c = $('in-ciel'), x = c.getContext('2d'); let raf = 0;
+  el.classList.remove('hidden', 'part'); el.scrollTop = 0;
+  const E = Array.from({ length: 150 }, () => [Math.random(), Math.random(), Math.random() * 1.3 + .3, Math.random() * 6.3, Math.random() * .7 + .3]);
+  const ciel = t => {
+    const w = innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio || 1);
+    if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); x.fillStyle = '#cfe6ff';
+    for (const [a, b, r, f, v] of E) { x.globalAlpha = .18 + .5 * (.5 + .5 * Math.sin(t / 1000 * v + f)); x.beginPath(); x.arc(a * w, ((b - t / 1000 * v * .0025) % 1 + 1) % 1 * h, r, 0, 6.3); x.fill(); }
+    raf = requestAnimationFrame(ciel);
+  };
+  raf = requestAnimationFrame(ciel);
+  $('in-go').classList.toggle('hidden', !suite);
+  if (suite) accord([196, 294, 392, 587], 0.05);
+  $('in-go').onclick = () => { $('in-go').onclick = null; ac(); el.classList.add('part'); setTimeout(() => { el.classList.add('hidden'); cancelAnimationFrame(raf); }, 1400); suite?.(); };
+}
+if (new URLSearchParams(location.search).has('reve')) setTimeout(() => introduction(Math.min(innerWidth, innerHeight) >= 600 ? () => { S.awake = true; sauver(); if (!S.mission) eveil(); } : null), 0);
 function eveil() {
   $('eveil-msg').textContent = 'Éveil du système…'; accord([220, 330, 440, 660], 0.05);
   if (S.son) ambiance(true);
